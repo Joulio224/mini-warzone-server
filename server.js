@@ -994,9 +994,9 @@ const httpServer = createServer(async (req, res) => {
     return;
   }
 
-  // --- Inscription avec code par mail (voir signup-verification.js) ----------------------
-  // Routes ouvertes : le compte n'existe pas encore. Les limites par IP / adresse sont dans le module.
-  if (req.method === 'POST' && (pathname === '/auth/signup/request-code' || pathname === '/auth/signup/confirm')) {
+  // --- Inscription et mot de passe oublié, avec code par mail (voir signup-verification.js) --
+  // Routes ouvertes (pas de connexion possible à ce stade). Les limites par IP / adresse sont dans le module.
+  if (req.method === 'POST' && ['/auth/signup/request-code', '/auth/signup/confirm', '/auth/reset/request-code', '/auth/reset/confirm'].includes(pathname)) {
     const sendJson = (status, body) => {
       res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify(body));
@@ -1010,11 +1010,10 @@ const httpServer = createServer(async (req, res) => {
       let body = {};
       try { body = JSON.parse(raw || '{}'); } catch { throw new HttpError(400, 'Requête invalide.'); }
       const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'inconnue';
-      if (pathname === '/auth/signup/request-code') {
-        await signupVerification.requestCode(body.email, ip);
-      } else {
-        await signupVerification.confirmAndCreate(body, ip);
-      }
+      if (pathname === '/auth/signup/request-code') await signupVerification.requestCode(body.email, ip);
+      else if (pathname === '/auth/signup/confirm') await signupVerification.confirmAndCreate(body, ip);
+      else if (pathname === '/auth/reset/request-code') await signupVerification.requestResetCode(body.email, ip);
+      else await signupVerification.confirmReset(body, ip);
       sendJson(200, { success: true });
     } catch (error) {
       if (!(error instanceof HttpError)) console.error('[INSCRIPTION] Erreur :', error);
